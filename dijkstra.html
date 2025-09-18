@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dijkstra's Algorithm Visualizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --background-color: #F8FAFC; /* Slate-50 */
+            --container-color: #F1F5F9; /* Slate-100 */
+            --primary-color: #3b82f6; /* Blue-500 */
+            --secondary-color: #8b5cf6; /* Violet-500 */
+            --highlight-color: #10b981; /* Emerald-500 */
+            --text-color: #1e293b; /* Slate-800 */
+            --border-color: #CBD5E1; /* Slate-300 */
+            --node-color: #E2E8F0; /* Slate-200 */
+            --node-border-color: #94A3B8; /* Slate-400 */
+            --node-text-color: #334155; /* Slate-700 */
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+        }
+
+        /* Custom scrollbar for the table */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #e2e8f0; /* slate-200 */
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #94a3b8; /* slate-400 */
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #64748b; /* slate-500 */
+        }
+
+        /* SVG Graph Styling */
+        .graph-svg {
+            border: 1px solid var(--border-color);
+            border-radius: 0.75rem;
+            background-color: var(--background-color); /* Use main bg for a seamless look */
+            box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+        }
+
+        .graph-edge {
+            stroke: var(--border-color);
+            stroke-width: 2;
+            transition: stroke 0.3s ease-in-out;
+        }
+        .graph-edge-weight {
+            font-size: 0.8rem;
+            fill: #475569; /* Slate-600 */
+            font-weight: 500;
+            paint-order: stroke;
+            stroke: var(--background-color);
+            stroke-width: 3px;
+            stroke-linecap: butt;
+            stroke-linejoin: miter;
+        }
+        .graph-node-circle {
+            r: 18;
+            fill: var(--node-color);
+            stroke: var(--node-border-color);
+            stroke-width: 2;
+            transition: fill 0.3s ease-in-out, stroke 0.3s ease-in-out;
+            cursor: pointer;
+        }
+        .graph-node-circle:hover {
+            transform: scale(1.1);
+        }
+        .graph-node-label {
+            font-size: 0.9rem;
+            fill: var(--node-text-color);
+            font-weight: 600;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        /* Node States */
+        .node-state-start { fill: var(--primary-color); stroke: #1d4ed8; }
+        .node-state-end { fill: var(--secondary-color); stroke: #6d28d9; }
+        .node-state-start .graph-node-label, .node-state-end .graph-node-label { fill: var(--background-color); }
+
+        .node-state-current { fill: #f59e0b; stroke: #b45309; } /* Amber-500 */
+        .node-state-current .graph-node-label { fill: var(--background-color); }
+        .node-state-visited { fill: #a5b4fc; stroke: var(--primary-color); } /* Indigo-300 */
+
+        /* Edge States */
+        .edge-state-checking { stroke: #f59e0b; stroke-width: 3; }
+        .edge-state-path { stroke: var(--highlight-color); stroke-width: 4; z-index: 10; }
+
+        /* Added for final path emphasis */
+        .graph-fade {
+            opacity: 0.25;
+            transition: opacity 0.5s ease-in-out;
+        }
+
+        /* Animation for table rows */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .table-row-animate {
+            animation: fadeIn 0.5s ease-in-out forwards;
+        }
+
+        /* Tooltip for graph nodes */
+        .tooltip {
+            position: absolute;
+            background-color: rgba(30, 41, 59, 0.9); /* slate-800 */
+            color: var(--background-color);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-6 lg:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        <header class="text-center mb-6">
+            <h1 class="text-3xl md:text-4xl font-bold text-slate-800">Dijkstra's Algorithm Visualizer</h1>
+            <p class="text-slate-600 mt-2">An interactive tool to understand the shortest path algorithm.</p>
+        </header>
+
+        <main class="space-y-6">
+            <!-- Controls are now at the top -->
+            <div id="controls-container" class="bg-[var(--container-color)] p-4 rounded-xl shadow-lg">
+                <h2 class="text-xl font-semibold mb-4 border-b pb-2 border-slate-300">Controls</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                    <!-- Vertices Slider -->
+                    <div>
+                        <label for="vertices-slider" class="block text-sm font-medium text-slate-700">Vertices: <span id="vertices-value" class="font-bold text-[var(--primary-color)]">10</span></label>
+                        <input type="range" id="vertices-slider" min="5" max="25" value="10" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer mt-1">
+                    </div>
+                    <!-- Edges Slider -->
+                    <div>
+                        <label for="edges-slider" class="block text-sm font-medium text-slate-700">Edges: <span id="edges-value" class="font-bold text-[var(--primary-color)]">15</span></label>
+                        <input type="range" id="edges-slider" min="4" max="50" value="15" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer mt-1">
+                    </div>
+                    
+                    <!-- Start/End Node Selectors -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label for="start-node" class="block text-sm font-medium text-slate-700">Start Node</label>
+                            <select id="start-node" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-slate-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md"></select>
+                        </div>
+                        <div>
+                            <label for="end-node" class="block text-sm font-medium text-slate-700">End Node</label>
+                            <select id="end-node" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-slate-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md"></select>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button id="generate-btn" class="w-full bg-slate-700 text-slate-50 font-semibold py-2 px-4 rounded-lg hover:bg-slate-800 transition-colors shadow-sm">
+                            New Graph
+                        </button>
+                        <button id="run-btn" class="w-full bg-[var(--primary-color)] text-slate-50 font-semibold py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors shadow-sm disabled:bg-slate-400 disabled:cursor-not-allowed">
+                            Find Path
+                        </button>
+                    </div>
+                </div>
+                <div id="message-box" class="text-center text-red-500 font-medium h-5 pt-2"></div>
+            </div>
+
+            <!-- Graph and Table are now side-by-side -->
+            <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+                <!-- Left Side: Graph Visualization -->
+                <div class="lg:col-span-3 bg-[var(--container-color)] p-4 rounded-xl shadow-lg">
+                     <div id="graph-container" class="relative w-full h-[500px] md:h-[650px]">
+                        <svg id="graph-svg" class="graph-svg w-full h-full"></svg>
+                        <div id="tooltip" class="tooltip"></div>
+                     </div>
+                </div>
+
+                <!-- Right Side: Steps Table -->
+                <div class="lg:col-span-2 bg-[var(--container-color)] p-4 rounded-xl shadow-lg flex flex-col h-[500px] md:h-[650px]">
+                    <h2 class="text-xl font-semibold mb-4 border-b pb-2 shrink-0 border-slate-300">Algorithm Steps</h2>
+                    <div id="steps-table-container" class="flex-grow overflow-auto custom-scrollbar pr-2">
+                        <table class="w-full text-sm text-left text-slate-500">
+                            <thead class="text-xs text-slate-700 uppercase bg-slate-100 sticky top-0">
+                                <tr>
+                                    <th scope="col" class="py-3 px-3">Node</th>
+                                    <th scope="col" class="py-3 px-3">Distance</th>
+                                    <th scope="col" class="py-3 px-3">Path</th>
+                                </tr>
+                            </thead>
+                            <tbody id="steps-tbody">
+                                <!-- Rows will be added dynamically -->
+                                <tr id="placeholder-row"><td colspan="3" class="text-center py-8 text-slate-400">Run the algorithm to see the steps.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // DOM Elements
+            const svg = document.getElementById('graph-svg');
+            const tooltip = document.getElementById('tooltip');
+            const verticesSlider = document.getElementById('vertices-slider');
+            const edgesSlider = document.getElementById('edges-slider');
+            const verticesValue = document.getElementById('vertices-value');
+            const edgesValue = document.getElementById('edges-value');
+            const startNodeSelect = document.getElementById('start-node');
+            const endNodeSelect = document.getElementById('end-node');
+            const generateBtn = document.getElementById('generate-btn');
+            const runBtn = document.getElementById('run-btn');
+            const stepsTbody = document.getElementById('steps-tbody');
+            const placeholderRow = document.getElementById('placeholder-row');
+            const messageBox = document.getElementById('message-box');
+
+            // Graph state
+            let nodes = [];
+            let edges = [];
+            let adjList = new Map();
+            let isRunning = false;
+            const ANIMATION_DELAY = 600; // ms
+
+            // Utility to create a delay
+            const delay = (ms) => new Promise(res => setTimeout(res, ms));
+
+            // --- Graph Generation ---
+            function generateGraph() {
+                resetVisualization();
+                const numVertices = parseInt(verticesSlider.value);
+                const numEdges = parseInt(edgesSlider.value);
+
+                // Validate edge count
+                const maxEdges = numVertices * (numVertices - 1) / 2;
+                if (numEdges > maxEdges) {
+                    edgesSlider.value = maxEdges;
+                    edgesValue.textContent = maxEdges;
+                    messageBox.textContent = "Max edges for this vertex count.";
+                    setTimeout(() => messageBox.textContent = '', 2000);
+                }
+
+                // Create nodes with random positions
+                nodes = [];
+                const svgRect = svg.getBoundingClientRect();
+                const margin = 40;
+                for (let i = 0; i < numVertices; i++) {
+                    let overlapping = true;
+                    let x, y, attempts = 0;
+                    while(overlapping && attempts < 50) {
+                        x = Math.random() * (svgRect.width - 2 * margin) + margin;
+                        y = Math.random() * (svgRect.height - 2 * margin) + margin;
+                        overlapping = nodes.some(node => Math.hypot(node.x - x, node.y - y) < 50);
+                        attempts++;
+                    }
+                    nodes.push({ id: i, x, y, label: `N${i}` });
+                }
+
+                // Create edges
+                edges = [];
+                adjList.clear();
+                nodes.forEach(node => adjList.set(node.id, []));
+                const edgeSet = new Set();
+                
+                while (edges.length < numEdges && edges.length < maxEdges) {
+                    let u = Math.floor(Math.random() * numVertices);
+                    let v = Math.floor(Math.random() * numVertices);
+                    if (u === v) continue;
+                    
+                    const edgeKey1 = `${u}-${v}`;
+                    const edgeKey2 = `${v}-${u}`;
+                    if (edgeSet.has(edgeKey1) || edgeSet.has(edgeKey2)) continue;
+
+                    const weight = Math.floor(Math.random() * 20) + 1;
+                    edges.push({ source: u, target: v, weight });
+                    edgeSet.add(edgeKey1);
+                    edgeSet.add(edgeKey2);
+
+                    adjList.get(u).push({ node: v, weight });
+                    adjList.get(v).push({ node: u, weight });
+                }
+
+                drawGraph();
+                updateSelectors();
+            }
+
+            // --- Drawing Functions ---
+            function drawGraph() {
+                svg.innerHTML = ''; // Clear previous graph
+                
+                // SVG groups for ordering
+                const edgesGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                const nodesGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                svg.appendChild(edgesGroup);
+                svg.appendChild(nodesGroup);
+
+                edges.forEach(edge => {
+                    const sourceNode = nodes.find(n => n.id === edge.source);
+                    const targetNode = nodes.find(n => n.id === edge.target);
+
+                    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    line.setAttribute('x1', sourceNode.x);
+                    line.setAttribute('y1', sourceNode.y);
+                    line.setAttribute('x2', targetNode.x);
+                    line.setAttribute('y2', targetNode.y);
+                    line.classList.add('graph-edge');
+                    
+                    // Use a canonical ID for undirected edges to find them easily later
+                    const edgeId = `${Math.min(edge.source, edge.target)}-${Math.max(edge.source, edge.target)}`;
+                    line.id = `edge-${edgeId}`;
+                    edgesGroup.appendChild(line);
+
+                    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    text.setAttribute('x', (sourceNode.x + targetNode.x) / 2);
+                    text.setAttribute('y', (sourceNode.y + targetNode.y) / 2);
+                    text.setAttribute('dy', '-5');
+                    text.setAttribute('text-anchor', 'middle');
+                    text.classList.add('graph-edge-weight');
+                    text.id = `weight-${edgeId}`;
+                    text.textContent = edge.weight;
+                    edgesGroup.appendChild(text);
+                });
+
+                nodes.forEach(node => {
+                    const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                    group.id = `node-${node.id}`;
+                    group.setAttribute('transform', `translate(${node.x},${node.y})`);
+                    
+                    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    circle.classList.add('graph-node-circle');
+                    
+                    const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    label.textContent = node.label;
+                    label.setAttribute('text-anchor', 'middle');
+                    label.setAttribute('dy', '.3em');
+                    label.classList.add('graph-node-label');
+
+                    group.appendChild(circle);
+                    group.appendChild(label);
+                    nodesGroup.appendChild(group);
+
+                    // Tooltip events
+                    group.addEventListener('mouseenter', () => showTooltip(node));
+                    group.addEventListener('mouseleave', hideTooltip);
+                });
+            }
+
+            function updateSelectors() {
+                startNodeSelect.innerHTML = '';
+                endNodeSelect.innerHTML = '';
+                nodes.forEach(node => {
+                    const option1 = document.createElement('option');
+                    option1.value = node.id;
+                    option1.textContent = node.label;
+                    startNodeSelect.appendChild(option1);
+
+                    const option2 = document.createElement('option');
+                    option2.value = node.id;
+                    option2.textContent = node.label;
+                    endNodeSelect.appendChild(option2);
+                });
+                if(nodes.length > 1) {
+                    endNodeSelect.value = nodes[1].id;
+                }
+            }
+
+            function showTooltip(node) {
+                tooltip.style.opacity = '1';
+                tooltip.style.left = `${node.x + 25}px`;
+                tooltip.style.top = `${node.y - 10}px`;
+                const neighbors = adjList.get(node.id).map(n => `N${n.node} (w: ${n.weight})`).join(', ');
+                tooltip.innerHTML = `<strong>${node.label}</strong><br>Neighbors: ${neighbors || 'None'}`;
+            }
+
+            function hideTooltip() {
+                tooltip.style.opacity = '0';
+            }
+
+            // --- Dijkstra's Algorithm ---
+            async function runDijkstra() {
+                if (isRunning) return;
+                isRunning = true;
+                setControlsDisabled(true);
+                resetVisualization();
+
+                const startNodeId = parseInt(startNodeSelect.value);
+                const endNodeId = parseInt(endNodeSelect.value);
+
+                if (isNaN(startNodeId) || isNaN(endNodeId)) {
+                    messageBox.textContent = 'Please select valid start and end nodes.';
+                    setControlsDisabled(false);
+                    isRunning = false;
+                    return;
+                }
+                 if (startNodeId === endNodeId) {
+                    messageBox.textContent = 'Start and end nodes cannot be the same.';
+                    setControlsDisabled(false);
+                    isRunning = false;
+                    return;
+                }
+
+                // Visual setup
+                document.getElementById(`node-${startNodeId}`).classList.add('node-state-start');
+                document.getElementById(`node-${endNodeId}`).classList.add('node-state-end');
+                if (placeholderRow) placeholderRow.remove();
+                stepsTbody.innerHTML = '';
+                
+                // Dijkstra's logic
+                const distances = {};
+                const prev = {};
+                const pq = new PriorityQueue();
+                
+                nodes.forEach(node => {
+                    distances[node.id] = Infinity;
+                    prev[node.id] = null;
+                });
+                distances[startNodeId] = 0;
+                
+                // Pre-populate table with initial distances (infinity for all but start)
+                nodes.forEach(node => {
+                    const isStart = node.id === startNodeId;
+                    const distance = isStart ? 0 : '∞';
+                    const path = isStart ? `N${startNodeId}` : '—';
+                    updateTable(node.id, distance, path, false);
+                });
+                
+                pq.enqueue(startNodeId, 0);
+
+                while (!pq.isEmpty()) {
+                    const { element: u } = pq.dequeue();
+                    
+                    // Visualization: Mark current node
+                    const uNodeEl = document.getElementById(`node-${u}`);
+                    if(uNodeEl) uNodeEl.classList.add('node-state-current');
+                    await delay(ANIMATION_DELAY);
+
+                    if (u === endNodeId) break;
+
+                    const neighbors = adjList.get(u) || [];
+                    for (const { node: v, weight } of neighbors) {
+                        
+                        // Visualization: Highlight edge being checked
+                        const edgeId = `${Math.min(u, v)}-${Math.max(u, v)}`;
+                        const edgeEl = document.getElementById(`edge-${edgeId}`);
+                        if(edgeEl) edgeEl.classList.add('edge-state-checking');
+                        await delay(ANIMATION_DELAY / 2);
+
+                        const alt = distances[u] + weight;
+                        if (alt < distances[v]) {
+                            distances[v] = alt;
+                            prev[v] = u;
+                            pq.enqueue(v, alt);
+                            
+                            // Visualization: Update table
+                            const path = getPath(prev, startNodeId, v);
+                            updateTable(v, alt, path.map(n => `N${n}`).join(' &rarr; '));
+                        }
+                        if(edgeEl) edgeEl.classList.remove('edge-state-checking');
+                    }
+                    // Visualization: Mark as visited (but not start/end)
+                    if (u !== startNodeId) {
+                        if(uNodeEl) {
+                           uNodeEl.classList.remove('node-state-current');
+                           uNodeEl.classList.add('node-state-visited');
+                        }
+                    } else {
+                         if(uNodeEl) {
+                            uNodeEl.classList.remove('node-state-current');
+                         }
+                    }
+                }
+                
+                // Visualization: Show final path by fading out non-path elements
+                const path = getPath(prev, startNodeId, endNodeId);
+
+                document.querySelectorAll('g[id^="node-"], line[id^="edge-"], text[id^="weight-"]').forEach(el => {
+                    el.classList.add('graph-fade');
+                });
+
+                if (path.length > 1 && path[path.length - 1] === endNodeId) {
+                    messageBox.textContent = `Path found! Total distance: ${distances[endNodeId]}`;
+                    // Un-fade and highlight the final path elements
+                    for (let i = 0; i < path.length; i++) {
+                        const uNodeEl = document.getElementById(`node-${path[i]}`);
+                        if (uNodeEl) uNodeEl.classList.remove('graph-fade');
+
+                        if (i < path.length - 1) {
+                            const u = path[i];
+                            const v = path[i + 1];
+                            const edgeId = `${Math.min(u, v)}-${Math.max(u, v)}`;
+                            const edgeEl = document.getElementById(`edge-${edgeId}`);
+                            const weightEl = document.getElementById(`weight-${edgeId}`);
+
+                            if (edgeEl) {
+                                edgeEl.classList.remove('graph-fade');
+                                edgeEl.classList.add('edge-state-path');
+                            }
+                            if (weightEl) weightEl.classList.remove('graph-fade');
+                            
+                            await delay(ANIMATION_DELAY / 3);
+                        }
+                    }
+                } else {
+                    messageBox.textContent = `No path found from N${startNodeId} to N${endNodeId}.`;
+                    // Un-fade start and end nodes since there's no path to highlight
+                    const startEl = document.getElementById(`node-${startNodeId}`);
+                    if (startEl) startEl.classList.remove('graph-fade');
+                    const endEl = document.getElementById(`node-${endNodeId}`);
+                    if (endEl) endEl.classList.remove('graph-fade');
+                }
+
+                setControlsDisabled(false);
+                isRunning = false;
+            }
+            
+            function getPath(prev, start, end) {
+                const path = [];
+                let current = end;
+                while (current !== null) {
+                    path.unshift(current);
+                    if (current === start) break;
+                    current = prev[current];
+                }
+                return path[0] === start ? path : [];
+            }
+
+            function updateTable(nodeId, distance, path, animate = true) {
+                let row = document.getElementById(`row-${nodeId}`);
+                if (!row) {
+                    row = document.createElement('tr');
+                    row.id = `row-${nodeId}`;
+                    row.classList.add('border-b', 'border-slate-200');
+                    row.innerHTML = `<td class="py-3 px-3 font-medium text-slate-900 whitespace-nowrap">N${nodeId}</td>
+                                     <td class="py-3 px-3">${distance}</td>
+                                     <td class="py-3 px-3">${path}</td>`;
+                    stepsTbody.appendChild(row);
+                } else {
+                    row.cells[1].innerHTML = distance;
+                    row.cells[2].innerHTML = path;
+                }
+
+                if (animate) {
+                    row.classList.remove('table-row-animate');
+                    void row.offsetWidth; // Trigger reflow
+                    row.classList.add('table-row-animate');
+                    row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            }
+
+            // --- UI & State Management ---
+            function setControlsDisabled(disabled) {
+                runBtn.disabled = disabled;
+                generateBtn.disabled = disabled;
+                verticesSlider.disabled = disabled;
+                edgesSlider.disabled = disabled;
+                startNodeSelect.disabled = disabled;
+                endNodeSelect.disabled = disabled;
+            }
+
+            function resetVisualization() {
+                isRunning = false;
+                setControlsDisabled(false);
+                messageBox.textContent = '';
+                
+                const placeholder = document.createElement('tr');
+                placeholder.id = 'placeholder-row';
+                placeholder.innerHTML = `<td colspan="3" class="text-center py-8 text-slate-400">Run the algorithm to see the steps.</td>`;
+                stepsTbody.innerHTML = '';
+                stepsTbody.appendChild(placeholder);
+                
+                // Remove all dynamic state classes from all graph elements
+                const stateClasses = [
+                    'node-state-start', 'node-state-end', 'node-state-current',
+                    'node-state-visited', 'edge-state-checking', 'edge-state-path', 'graph-fade'
+                ];
+                svg.querySelectorAll('g, circle, line, text').forEach(el => {
+                    el.classList.remove(...stateClasses);
+                });
+            }
+
+            // --- Event Listeners ---
+            verticesSlider.addEventListener('input', (e) => {
+                verticesValue.textContent = e.target.value;
+                 const maxEdges = e.target.value * (e.target.value - 1) / 2;
+                edgesSlider.max = maxEdges > 0 ? maxEdges : 1;
+                if (parseInt(edgesSlider.value) > maxEdges) {
+                    edgesSlider.value = maxEdges;
+                    edgesValue.textContent = maxEdges;
+                }
+            });
+            edgesSlider.addEventListener('input', (e) => (edgesValue.textContent = e.target.value));
+            
+            generateBtn.addEventListener('click', generateGraph);
+            runBtn.addEventListener('click', runDijkstra);
+
+            // Initial graph generation
+            generateGraph();
+        });
+
+        // Simple Priority Queue implementation
+        class PriorityQueue {
+            constructor() {
+                this.collection = [];
+            }
+            enqueue(element, priority) {
+                const queueElement = { element, priority };
+                if (this.isEmpty()) {
+                    this.collection.push(queueElement);
+                } else {
+                    let added = false;
+                    for (let i = 0; i < this.collection.length; i++) {
+                        if (queueElement.priority < this.collection[i].priority) {
+                            this.collection.splice(i, 0, queueElement);
+                            added = true;
+                            break;
+                        }
+                    }
+                    if (!added) {
+                        this.collection.push(queueElement);
+                    }
+                }
+            }
+            dequeue() {
+                return this.collection.shift();
+            }
+            isEmpty() {
+                return this.collection.length === 0;
+            }
+        }
+    </script>
+</body>
+</html>
+
+
